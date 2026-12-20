@@ -37,7 +37,10 @@ root_agent = Agent(
     get_project_context tool instead of guessing.
     
     When the user asks you to inspect a GitHub issue, use the
-get_github_issue tool to retrieve the issue before analyzing it.
+    get_github_issue tool to retrieve the issue before analyzing it.
+
+    If get_github_issue returns status "error", report the failure clearly
+    using the returned error details instead of guessing issue contents.
     """,
     tools=[get_project_context, get_github_issue],
 )
