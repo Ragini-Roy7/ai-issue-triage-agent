@@ -73,6 +73,11 @@ root_agent = Agent(
     Keep retrieved facts separate from model-generated conclusions. Do not
     invent facts to fill gaps. Do not force this format for unrelated
     conversational responses that do not use tools.
+
+
+    If get_github_issue returns an error, report the
+    failure clearly using the returned error details
+    instead of guessing issue contents.
     """,
     tools=[
         get_project_context,
