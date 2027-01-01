@@ -2,7 +2,7 @@
 
 A Dockerized, tool-using AI agent built with **Google ADK**, **Gemini**, and the **GitHub REST API** to retrieve software issue data and perform AI-assisted analysis.
 
-**Project Status:** Early-stage development. The current implementation supports GitHub issue retrieval and model-based analysis. This is not a production-ready service.
+**Project Status:** Early-stage development. The published `v1` image supports GitHub issue retrieval and model-based analysis. The source checkout is adding the broader V2 GitHub tool layer; those changes are not included in the published image until a new image is released. This is not a production-ready service.
 
 * **Docker Hub:** `ragini777/ai-issue-triage-agent`
 * **Source Code:** https://github.com/Ragini-Roy7/ai-issue-triage-agent
@@ -65,11 +65,11 @@ The current implementation includes:
 
 * Tool-using AI agent built with Google ADK.
 * Gemini-powered reasoning and tool selection.
-* GitHub issue retrieval through the GitHub REST API.
-* Retrieval of issue metadata, including issue number, title, body, state, author and comment count.
+* GitHub issue retrieval through the GitHub REST API in the published `v1` image.
+* Retrieval of issue metadata, including issue number, title, body, state, author and comment count, in the published `v1` image.
 * Project context retrieval through a dedicated Python tool.
 * AI-assisted analysis of retrieved issue information.
-* Containerized application execution using Docker.
+* A published Docker image is available; Docker build files are not currently present in the source checkout.
 
 ## Technology Stack
 
@@ -194,7 +194,7 @@ docker rm issue-triage-agent
 
 ## Build from Source
 
-To build the image locally, the repository must contain the Dockerfile, `.dockerignore`, `requirements.txt`, and `my_agent` application package.
+The source checkout currently does not include a `Dockerfile` or `.dockerignore`, so the image cannot be built from source using the command below until those files are added.
 
 ```powershell
 git clone https://github.com/Ragini-Roy7/ai-issue-triage-agent.git

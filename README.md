@@ -9,7 +9,7 @@
 ![Framework](https://img.shields.io/badge/framework-Google%20ADK-orange)
 ![License](https://img.shields.io/badge/license-not--yet--specified-lightgrey)
 
-> **Product status:*** Early-stage, actively developed. The current release (**V2 — GitHub Integration**) extends the V1 tool-using agent with a live GitHub tool layer: the agent reasons with Gemini, selects a tool through Google ADK, fetches real issue data from the GitHub REST API, and analyzes it. The system is being built incrementally toward a full issue-triage-to-resolution pipeline — see [Current Status](#3-current-status) for exactly what exists today.
+> **Product status:** Early-stage, actively developed. **V2 — GitHub Integration is complete**: all six read-only tools are implemented and registered, automated tests pass, and an ADK CLI smoke test verified tool selection against the public project repository. V3 structured triage is the next milestone.
 
 ---
 
@@ -20,7 +20,8 @@
 3. [Current Status](#3-current-status)
 4. [Architecture](#4-architecture)
    - [4.1 V1 Architecture (Baseline)](#41-v1-architecture-baseline)
-   - [4.2 V2 Architecture (Current)](#42-v2-architecture-current)
+   - [4.2 V2 Architecture (GitHub Integration)](#42-v2-architecture-github-integration)
+   - [4.3 V3 Architecture (Structured Triage)](#43-v3-architecture-structured-triage)
 5. [Agent Execution Flow](#5-agent-execution-flow)
 6. [Why Tool Use?](#6-why-tool-use)
 7. [Tech Stack](#7-tech-stack)
@@ -52,7 +53,7 @@ An agentic approach is useful here because triage is not a single classification
 
 This project is designed to become a developer-facing agent that takes in raw issue signal (GitHub issues, descriptions, repository context, logs, screenshots, documentation, code, and eventually audio/video) and progressively narrows it down to a classified, investigated, and — eventually — verifiably fixed issue, with a human in control of anything destructive.
 
-**Today, the system implements the first two slices of that vision:** an agent that can decide to call a tool, execute it, and reason over the result (V1), and that can now retrieve live issue data from GitHub as engineering evidence (V2).
+**The project is completing the first two slices of that vision:** the V1 tool-use loop and V2 GitHub integration. Structured triage (V3) follows after V2's acceptance criteria are met.
 
 ## 2. Product Vision
 
@@ -86,8 +87,8 @@ This is the **vision** the architecture is being built toward. It is *not* the c
 |---|---|---|
 | V0 | Basic ADK Agent | ✅ Complete |
 | V1 | Tool-Using Agent | ✅ Complete |
-| V2 | GitHub Integration | ✅ Complete (current) |
-| V3 | Structured Issue Triage | ⬜ Planned |
+| V2 | GitHub Integration | ✅ Complete |
+| V3 | Structured Issue Triage | ⬜ Planned (next) |
 | V4 | Repository Intelligence | ⬜ Planned |
 | V5 | Custom MCP Server | ⬜ Planned |
 | V6 | Investigation Workflow | ⬜ Planned |
@@ -102,7 +103,7 @@ This is the **vision** the architecture is being built toward. It is *not* the c
 
 ## 4. Architecture
 
-Architecture is documented per version. Each version extends the previous one rather than replacing it, so the V1 baseline is preserved below and V2 builds directly on top of it.
+Architecture is documented per version. Each version extends the previous one rather than replacing it, so the V1 baseline is preserved below and V2 builds on it.
 
 ### 4.1 V1 Architecture (Baseline)
 
@@ -132,7 +133,7 @@ flowchart TD
 - **Tool Result** — the structured output handed back to the model.
 - **Final Response** — Gemini's answer after incorporating the tool result.
 
-### 4.2 V2 Architecture (Current)
+### 4.2 V2 Architecture (GitHub Integration)
 
 V2 adds a **GitHub Tool Layer** between the agent and the GitHub REST API, plus a **Context Boundary** that filters API responses down to relevant fields before they reach the model.
 
@@ -144,11 +145,11 @@ flowchart TD
     S[Tool Selection]
     G[GitHub Tool Layer]
     T1["get_github_issue() ✅"]
-    T2["get_issue_comments() ⏳"]
-    T3["get_repo_tree() ⏳"]
-    T4["get_repo_file() ⏳"]
-    T5["get_commits() ⏳"]
-    T6["get_pull_requests() ⏳"]
+    T2["get_issue_comments() ✅"]
+    T3["get_repo_tree() ✅"]
+    T4["get_repo_file() ✅"]
+    T5["get_commits() ✅"]
+    T6["get_pull_requests() ✅"]
     API[GitHub REST API<br/>Issues · Comments · Repository<br/>Files · Commits · Pull Requests]
     C[Context Boundary<br/>Select relevant fields before<br/>returning data to the agent]
     L[Gemini LLM<br/>Analyze retrieved engineering evidence]
@@ -166,28 +167,47 @@ flowchart TD
     G --> T5
     G --> T6
     T1 -->|HTTPS / REST| API
-    T2 -.->|planned| API
-    T3 -.->|planned| API
-    T4 -.->|planned| API
-    T5 -.->|planned| API
-    T6 -.->|planned| API
+    T2 -->|HTTPS / REST| API
+    T3 -->|HTTPS / REST| API
+    T4 -->|HTTPS / REST| API
+    T5 -->|HTTPS / REST| API
+    T6 -->|HTTPS / REST| API
     API -->|Structured tool result| C
     C --> L
     L --> F
 ```
 
-**Legend:** ✅ implemented · ⏳ planned (dotted lines show routes not yet built).
+**Legend:** ✅ tool implemented and registered. V2 completion also requires the reliability, test, and live-smoke-test criteria below.
 
 **New and changed components in V2:**
 
-- **GitHub Tool Layer** — a set of explicit, typed Python tools that wrap GitHub REST endpoints. The model never calls GitHub directly; every access goes through a registered tool with defined inputs and outputs.
-- **`get_github_issue()`** — implemented in V2. Fetches a single issue (title, body, state, labels, and related metadata) from the GitHub REST API.
-- **Planned tools** — `get_issue_comments()`, `get_repo_tree()`, `get_repo_file()`, `get_commits()`, and `get_pull_requests()` extend the same layer in later versions (primarily V4).
+- **GitHub Tool Layer** — six narrow Python tools wrap GitHub REST endpoints. The model never calls GitHub directly; every access goes through a registered tool with defined inputs and outputs.
+- **`get_github_issue()`** — fetches a single issue's number, title, body, state, author, comment count, labels, and URL from the GitHub REST API.
+- **Additional V2 tools** — `get_issue_comments()`, `get_repo_tree()`, `get_repo_file()`, `get_commits()`, and `get_pull_requests()` retrieve focused, read-only data from GitHub.
 - **GitHub REST API** — the external system of record for issues, comments, repository contents, commits, and pull requests, accessed over HTTPS.
 - **Context Boundary** — a filtering step that keeps only the fields relevant to triage from the raw API payload. This limits token usage, reduces noise, and shrinks the surface for untrusted content to reach the model.
 - **Gemini LLM (analysis)** — receives the filtered evidence and produces the investigation / triage response, grounded in retrieved data rather than the issue text alone.
 
+When tools are used, the agent separates **Retrieved Context** (including the tool that supplied it) from **Analysis**, **Recommendations**, and **Limitations**. Missing or insufficient tool results are called out rather than filled with assumptions.
+
 **What changed from V1:** the tool moved from *static, local* (`get_project_context()`) to *live, external* (GitHub REST API). The loop itself — reasoning, tool selection, execution, result integration — is unchanged.
+
+### 4.3 V3 Architecture (Planned)
+
+V3 is planned after V2 is complete. It will add a Pydantic response schema for `summary`, `category`, `severity`, `evidence`, and `next_steps`, then be verified end to end using the completed V2 tool layer.
+
+### V2 completion criteria
+
+V2 is complete only when all of the following are satisfied:
+
+1. The ADK agent has six read-only GitHub tools: `get_github_issue()`, `get_issue_comments()`, `get_repo_tree()`, `get_repo_file()`, `get_commits()`, and `get_pull_requests()`.
+2. Tools return focused data rather than raw API payloads. List endpoints support bounded pagination; the repository tree and file-content results report when output is truncated.
+3. GitHub requests use a timeout and bounded retries for transient failures. Authentication is optional through a least-privilege, read-only `GITHUB_TOKEN`. Authentication failures, not-found responses, rate limits, and exhausted retries are reported explicitly.
+4. Automated tests cover tool results, input validation, pagination/truncation, and API error/retry behavior without requiring live GitHub credentials.
+5. All six tools are registered with the ADK agent, and a live ADK smoke test (CLI or Web) confirms the agent can choose tools and answer using retrieved GitHub data.
+6. The architecture, setup, environment-variable, and current-status documentation accurately describe the implemented behavior.
+
+These criteria have passed: all six tools passed mocked unit tests and live public-API smoke tests, and an ADK CLI run invoked all six tools successfully. V2 is complete; V3 is the next milestone.
 
 ## 5. Agent Execution Flow
 
@@ -218,7 +238,7 @@ sequenceDiagram
     U->>A: Investigate issue (repo + issue number)
     A->>M: Interpret request
     M->>A: Select get_github_issue()
-    A->>T: Execute tool with validated inputs
+    A->>T: Execute tool with supplied inputs
     T->>G: HTTPS GET /repos/{owner}/{repo}/issues/{n}
     G-->>T: Raw JSON response
     T->>C: Raw payload
@@ -261,7 +281,7 @@ Keeping these separate matters because it is what makes the system extensible an
 | Python | Core implementation language |
 | Google ADK | Agent framework, tool registration, dev UI |
 | Gemini 3.5 Flash-Lite | Reasoning / tool-selection model |
-| GitHub REST API | Live issue retrieval (V2) |
+| GitHub REST API | Read-only issue, comment, repository, commit, and pull request retrieval (V2) |
 | ADK Web | Local development and testing UI |
 | Environment variables (`.env`) | API key configuration |
 
@@ -269,9 +289,8 @@ Keeping these separate matters because it is what makes the system extensible an
 
 | Technology | Purpose |
 |---|---|
-| GitHub API (extended endpoints) | Comments, repository tree, files, commits, pull requests (V4) |
-| MCP (Model Context Protocol) | Standardized tool/resource server (V5) |
 | Pydantic / structured outputs | Schema-validated triage output (V3) |
+| MCP (Model Context Protocol) | Standardized tool/resource server (V5) |
 | Sandbox execution environment | Safe code execution and verification (V9) |
 | Evaluation tooling | Benchmarking accuracy, latency, cost (V10) |
 | Docker | Containerized runtime (V14) |
@@ -284,12 +303,19 @@ Keeping these separate matters because it is what makes the system extensible an
 ```
 ai-issue-triage-agent/
 ├── my_agent/
+│   ├── tools/
+│   │   └── github.py
+│   └── agent.py
+├── tests/
+│   └── test_github_tools.py
+├── .github/
+│   └── workflows/
 ├── .gitignore
 ├── README.md
 └── requirements.txt
 ```
 
-> The `my_agent/` package contains the ADK agent definition and its registered tools: `get_project_context()` (V1) and `get_github_issue()` (V2). Structure inside it will expand as capabilities are added — see below.
+> The `my_agent/` package contains the ADK agent and the registered V1 project-context tool plus the six V2 GitHub tools. Automated tests for the GitHub tools are under `tests/`.
 
 **Planned future structure (not yet implemented):**
 
@@ -327,7 +353,7 @@ pip install -r requirements.txt
 New-Item my_agent\.env
 
 # 6. Add your Gemini API key to my_agent/.env
-#    GEMINI_API_KEY=your_key_here
+#    GOOGLE_API_KEY=your_key_here
 
 # 7. Start the ADK Web development UI
 adk web
@@ -343,8 +369,8 @@ adk web
 
 | Variable | Description |
 |---|---|
-| `GEMINI_API_KEY` | API key used by the agent to call Gemini. |
-| `GITHUB_TOKEN` | *(Optional)* GitHub personal access token. Raises API rate limits and enables access to private repositories. Use a fine-grained, read-only token. |
+| `GOOGLE_API_KEY` | API key used by the agent to call Gemini. |
+| `GITHUB_TOKEN` | Optional read-only GitHub token for authenticated requests and repositories the token is permitted to read. Without it, public repository access is subject to GitHub's unauthenticated rate limit. |
 
 > ⚠️ **Never commit API keys or tokens.** Keep `.env` listed in `.gitignore` and out of version control at all times.
 
@@ -374,7 +400,7 @@ The project intentionally evolves through milestones (V0 → V14) rather than in
 The model handles interpretation and decision-making; tools handle deterministic operations. This separation is what keeps the system predictable as more tools are added.
 
 ### Context boundary
-Raw API responses are never passed to the model wholesale. The GitHub tool layer selects only the fields relevant to triage before returning data, which controls token cost, reduces noise, and limits how much untrusted content reaches the model.
+Each GitHub tool returns only fields relevant to its operation rather than the full API response. List results are paginated, and large tree/file results are bounded and identify truncation. This limits noise and untrusted input, but it is not a prompt-injection defense.
 
 ### One tool per capability
 Each GitHub operation is exposed as its own narrow tool (issue, comments, tree, file, commits, pull requests) rather than a single generic "call GitHub" tool. Narrow tools are easier to validate, audit, permission, and evaluate.
@@ -393,9 +419,9 @@ Future versions must account for prompt injection, tool poisoning, secret leakag
 | Version | Capability | Engineering Concepts |
 |---|---|---|
 | V1 | Tool use | ADK tool registration, tool schemas, model-tool loop |
-| V2 | GitHub integration | REST APIs, auth, pagination, retries, rate limits |
+| V2 | GitHub integration | Read-only issue, comment, repository, commit, and pull request tools; auth, pagination, retries, rate limits (current) |
 | V3 | Structured triage | Pydantic, structured outputs, validation |
-| V4 | Repository intelligence | Code search, dependency analysis, commit history |
+| V4 | Repository intelligence | Code search, dependency analysis, deeper repository analysis |
 | V5 | MCP | MCP host/client/server, tools/resources/prompts, JSON-RPC, transport |
 | V6 | Investigation workflow | Orchestration, state, retries, deterministic vs. agentic steps |
 | V7 | Multi-agent | Specialization, delegation, agent-to-agent communication, concurrency |
@@ -457,11 +483,13 @@ None of this implies single-agent, direct-tool-call architectures are universall
 
 ## 17. Limitations
 
-Current, honest limitations of V2:
+Current limitations after V2:
 
-- GitHub integration is limited to `get_github_issue()`; comments, repository tree, file contents, commits, and pull requests are planned but not yet implemented.
-- No repository investigation or code search capability exists yet.
-- No automated issue classification schema exists yet.
+- The ADK CLI flow was smoke-tested; the ADK Web UI has not been separately retested with all six tools.
+- Private-repository access and actual rate-limit responses were not tested against a live authenticated repository/API limit.
+- V3 structured triage is deferred until V2 completion.
+- Code search and dependency analysis are not implemented yet.
+- No repository-aware root-cause analysis or fix verification exists yet.
 - No code execution capability exists yet.
 - No automated PR creation exists yet.
 - No prompt-injection defenses or guardrails exist yet.
